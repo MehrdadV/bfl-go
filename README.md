@@ -20,6 +20,22 @@ export BFL_API_KEY="your-api-key"
 
 The examples submit real generation requests to BFL, which may consume account credits.
 
+## Architecture
+
+Every generation follows the same lifecycle:
+
+```text
+Submit → Poll → Validate → Download → Temporary file
+```
+
+- **Submit:** the request is validated locally, then sent once with POST. Task-creating requests are never retried.
+- **Poll:** the SDK sends GET requests to the `polling_url` from the submit response until the job is ready or reaches a terminal state. The URL must be on a trusted host before the API key is sent.
+- **Validate:** the result URL must be a trusted HTTPS delivery host. The downloaded body must be non-empty and have the expected media type (`image/` or `video/`).
+- **Download:** the body is streamed into a temporary file (`bfl-media-*`) in the OS temp directory.
+- **Temporary file:** `Close` removes the file. `Save` copies through a temporary file in the destination directory and renames it into place.
+
+`Generate` runs all five steps and returns once the media is on disk. `Submit` followed by `Wait` runs the same steps and exposes the job ID between them.
+
 ## Generate an image
 
 ```go
@@ -27,7 +43,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"log"
 	"os"
 
@@ -181,6 +196,8 @@ To run every CI check locally:
 mise run ci
 ```
 
-## Compatibility
+## Versioning and compatibility
+
+The module uses [Semantic Versioning](https://semver.org) and is released through Git tags such as `v0.1.0`. `go get github.com/MehrdadV/bfl-go@latest` resolves the highest release tag.
 
 The documented exported API is treated as stable. New model constants and options may be added; existing names and field meanings should not change incompatibly without a major version. Endpoint schemas and accepted values are rechecked against official BFL documentation for each release.
