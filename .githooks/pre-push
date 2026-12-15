@@ -1,2 +1,2 @@
 #!/bin/sh
-exec mise exec -- golangci-lint run ./...
+exec mise run lint
